@@ -1,6 +1,7 @@
 import {existsSync, readdirSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {execa} from 'execa';
+import {validateChangelogForVersion} from './changelog.js';
 import {checkNotaryCredentials} from './check-notary-credentials.js';
 import {checkSparklePrivateKey} from './check-sparkle-private-key.js';
 import {green, blue} from './colors.js';
@@ -52,6 +53,8 @@ export const preflightRelease = async ({
 		if (!existsSync(changelogPath)) {
 			throw new Error(`CHANGELOG.md not found at ${changelogPath}`);
 		}
+
+		validateChangelogForVersion(changelogPath, buildSettings.MARKETING_VERSION);
 
 		const appcastToolPath = resolveAppcastToolPath(buildSettings);
 		if (!existsSync(appcastToolPath)) {

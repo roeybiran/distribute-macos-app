@@ -1,9 +1,16 @@
 import {
-	existsSync, mkdirSync, copyFileSync, readFileSync, writeFileSync,
+	copyFileSync,
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
 } from 'node:fs';
 import {join, basename} from 'node:path';
 import {execa} from 'execa';
 import MarkdownIt from 'markdown-it';
+import {parseChangelog} from '../util/changelog.js';
 import {green} from '../util/colors.js';
 import {type BuildSettings} from '../util/get-build-settings.js';
 import {resolveAppcastToolPath} from '../util/preflight.js';
@@ -37,38 +44,21 @@ export const sparkle = async ({
 	const dmgName = basename(dmgPath);
 	const targetDmgPath = join(outDir, dmgName);
 	const changelogMarkdown = readFileSync(changelogPath, 'utf8');
-	const releaseHeadingMatches = [...changelogMarkdown.matchAll(/^##\s+(.+)\s*$/gm)]
-		.filter(releaseHeadingMatch => releaseHeadingMatch[1].trim().length > 0);
+	const entries = parseChangelog(changelogMarkdown);
 	const markdownIt = new MarkdownIt({html: true});
 	const releaseNotes: ReleaseNote[] = [];
+	const temporaryHtmlPaths: string[] = [];
 
-	for (const [releaseIndex, releaseHeadingMatch] of releaseHeadingMatches.entries()) {
-		const releaseHeading = releaseHeadingMatch[1].trim();
-		const releaseHeadingParts = /^(?<version>.+?)(?:\s+-\s+(?<date>\d{4}-\d{2}-\d{2}|\?{3}))?$/.exec(releaseHeading);
-		const releaseVersion = releaseHeadingParts?.groups?.version.trim() ?? releaseHeading;
-		const releaseNotesEndIndex = releaseHeadingMatches[releaseIndex + 1]?.index ?? changelogMarkdown.length;
-		const releaseNotesSource = changelogMarkdown.slice(
-			releaseHeadingMatch.index + releaseHeadingMatch[0].length,
-			releaseNotesEndIndex,
-		);
-		const releaseDate = releaseHeadingParts?.groups?.date?.trim()
-			?? /^\s*Date:\s*(.+)\s*$/m.exec(releaseNotesSource)?.[1].trim();
-		const releaseNotesBody = releaseNotesSource
-			.replace(/^\s*Date:\s*.+\s*$/m, '')
-			.trim();
+	for (const entry of entries) {
+		const releaseNotesPath = join(outDir, `${buildSettings.PRODUCT_NAME} ${entry.version}.html`);
+		writeFileSync(releaseNotesPath, markdownIt.render(entry.body));
+		temporaryHtmlPaths.push(releaseNotesPath);
 
-		if (releaseVersion === '???') {
-			continue;
-		}
-
-		const releaseNotesPath = join(outDir, `${buildSettings.PRODUCT_NAME} ${releaseVersion}.html`);
-		writeFileSync(releaseNotesPath, markdownIt.render(releaseNotesBody));
-
-		if (releaseDate && releaseDate !== '???') {
+		if (entry.date) {
 			releaseNotes.push({
-				body: releaseNotesBody,
-				date: releaseDate,
-				version: releaseVersion,
+				body: entry.body,
+				date: entry.date,
+				version: entry.version,
 			});
 		}
 	}
@@ -92,7 +82,23 @@ export const sparkle = async ({
 
 	args.push('--auto-prune-update-files', outDir);
 
-	await execa(appcastTool, args);
+	try {
+		await execa(appcastTool, args);
+	} finally {
+		// Remove temporary HTML release notes after generate_appcast embeds them in appcast.xml
+		const htmlPrefix = `${buildSettings.PRODUCT_NAME} `;
+		for (const htmlPath of temporaryHtmlPaths) {
+			rmSync(htmlPath, {force: true});
+		}
+
+		if (existsSync(outDir)) {
+			for (const fileName of readdirSync(outDir)) {
+				if (fileName.startsWith(htmlPrefix) && fileName.endsWith('.html')) {
+					rmSync(join(outDir, fileName), {force: true});
+				}
+			}
+		}
+	}
 
 	const appcastPath = join(outDir, 'appcast.xml');
 	if (existsSync(appcastPath)) {

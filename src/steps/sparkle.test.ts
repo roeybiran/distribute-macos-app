@@ -7,7 +7,9 @@ vi.mock('node:fs', () => ({
 	copyFileSync: vi.fn(),
 	existsSync: vi.fn().mockReturnValue(false),
 	mkdirSync: vi.fn(),
+	readdirSync: vi.fn().mockReturnValue([]),
 	readFileSync: vi.fn(),
+	rmSync: vi.fn(),
 	writeFileSync: vi.fn(),
 }));
 
@@ -18,6 +20,7 @@ vi.mock('execa', () => ({
 const {
 	copyFileSync,
 	readFileSync,
+	rmSync,
 	writeFileSync,
 } = await import('node:fs');
 const {execa} = await import('execa');
@@ -95,5 +98,7 @@ Date: 2026-04-01
 			'/tmp/releases/DUMMY 1.0.dmg',
 		);
 		expect(vi.mocked(execa)).toHaveBeenCalled();
+		expect(vi.mocked(rmSync)).toHaveBeenCalledWith('/tmp/releases/DUMMY 1.0.html', {force: true});
+		expect(vi.mocked(rmSync)).toHaveBeenCalledWith('/tmp/releases/DUMMY 0.9.html', {force: true});
 	});
 });
