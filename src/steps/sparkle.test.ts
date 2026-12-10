@@ -5,6 +5,7 @@ import {type BuildSettings} from '../util/get-build-settings.js';
 
 vi.mock('node:fs', () => ({
 	copyFileSync: vi.fn(),
+	existsSync: vi.fn().mockReturnValue(false),
 	mkdirSync: vi.fn(),
 	readFileSync: vi.fn(),
 	writeFileSync: vi.fn(),

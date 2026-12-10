@@ -32,7 +32,7 @@ export const archiveApp = async ({
 	const testPlatform = 'platform=macOS,arch=arm64';
 	try {
 		await execa({cwd: srcDir})`xcodebuild build-for-testing ${sharedArgs} -destination ${testPlatform}`;
-		await execa({cwd: srcDir})`xcodebuild test ${sharedArgs} -destination ${testPlatform}`;
+		await execa({cwd: srcDir})`xcodebuild test-without-building ${sharedArgs} -destination ${testPlatform}`;
 	} catch (error) {
 		const errorMessage = error instanceof Error ? error.message : String(error);
 		if (!errorMessage.includes('There are no test bundles available to test.')) {

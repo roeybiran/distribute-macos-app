@@ -29,8 +29,8 @@
   "author": "Roey Biran",
   "license": "MIT",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1188.0",
     "@types/markdown-it": "^14.1.2",
-    "appdmg": "^0.6.0",
     "commander": "^11.1.0",
     "execa": "^9.6.0",
     "markdown-it": "^14.1.1"

@@ -1,5 +1,5 @@
 import {
-	mkdirSync, copyFileSync, readFileSync, writeFileSync,
+	existsSync, mkdirSync, copyFileSync, readFileSync, writeFileSync,
 } from 'node:fs';
 import {join, basename} from 'node:path';
 import {execa} from 'execa';
@@ -7,6 +7,7 @@ import MarkdownIt from 'markdown-it';
 import {green} from '../util/colors.js';
 import {type BuildSettings} from '../util/get-build-settings.js';
 import {resolveAppcastToolPath} from '../util/preflight.js';
+import {validateAppcast} from '../util/validate-appcast.js';
 
 type ReleaseNote = {
 	body: string;
@@ -92,4 +93,9 @@ export const sparkle = async ({
 	args.push('--auto-prune-update-files', outDir);
 
 	await execa(appcastTool, args);
+
+	const appcastPath = join(outDir, 'appcast.xml');
+	if (existsSync(appcastPath)) {
+		validateAppcast(appcastPath);
+	}
 };

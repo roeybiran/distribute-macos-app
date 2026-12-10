@@ -6,6 +6,7 @@ import {checkSparklePrivateKey} from './check-sparkle-private-key.js';
 import {green, blue} from './colors.js';
 import {type BuildSettings} from './get-build-settings.js';
 import {getSigningIdentity} from './get-signing-identity.js';
+import {checkS3Access, type S3Config} from './s3.js';
 
 const appcastToolRelativePath = 'SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast';
 const releaseBranches = ['main', 'master'];
@@ -18,11 +19,13 @@ export const preflightRelease = async ({
 	keychainProfile,
 	buildSettings,
 	includeSparkle,
+	s3Config,
 }: {
 	srcDir: string;
 	keychainProfile: string;
 	buildSettings: BuildSettings;
 	includeSparkle: boolean;
+	s3Config?: S3Config;
 }): Promise<void> => {
 	blue('Running release preflight checks...');
 
@@ -56,6 +59,10 @@ export const preflightRelease = async ({
 		}
 
 		await checkSparklePrivateKey();
+	}
+
+	if (s3Config) {
+		await checkS3Access(s3Config);
 	}
 
 	green('Release preflight checks passed.');

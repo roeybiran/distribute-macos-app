@@ -15,6 +15,43 @@ import {sparkle} from './steps/sparkle.js';
 import {red, green} from './util/colors.js';
 import {getBuildSettings} from './util/get-build-settings.js';
 import {preflightRelease} from './util/preflight.js';
+import {
+	getS3CacheDir, publishToS3, pullFromS3, type S3Config,
+} from './util/s3.js';
+
+const resolveS3Config = ({
+	shouldGenerateSparkle,
+	s3Bucket,
+	s3Endpoint,
+	s3Prefix,
+}: {
+	shouldGenerateSparkle: boolean;
+	s3Bucket?: string;
+	s3Endpoint?: string;
+	s3Prefix?: string;
+}): S3Config | undefined => {
+	if (Boolean(s3Bucket) !== Boolean(s3Endpoint)) {
+		throw new Error('--s3-bucket and --s3-endpoint must be provided together.');
+	}
+
+	if (s3Prefix && !s3Bucket) {
+		throw new Error('--s3-prefix can only be used with --s3-bucket.');
+	}
+
+	if (s3Bucket && !shouldGenerateSparkle) {
+		throw new Error('--s3-bucket can only be used with --sparkle.');
+	}
+
+	if (!s3Bucket || !s3Endpoint) {
+		return undefined;
+	}
+
+	return {
+		bucket: s3Bucket,
+		endpoint: s3Endpoint,
+		prefix: s3Prefix,
+	};
+};
 
 const program = new Command();
 
@@ -59,6 +96,9 @@ program
 	.option('--dmg-background <path>', 'Path to a custom DMG background image')
 	.option('--full-release-notes-url <url>', 'URL for full release notes')
 	.option('--app-homepage <url>', 'App homepage URL')
+	.option('--s3-bucket <bucket>', 'S3/R2 bucket name for Sparkle releases (source of truth)')
+	.option('--s3-endpoint <url>', 'S3-compatible endpoint URL (e.g. Cloudflare R2)')
+	.option('--s3-prefix <prefix>', 'Optional key prefix inside the S3/R2 bucket')
 	.option('--reveal', 'Reveal the final DMG in Finder after build')
 	.action(async ({
 		srcDir,
@@ -70,6 +110,9 @@ program
 		dmgBackground,
 		fullReleaseNotesUrl,
 		appHomepage,
+		s3Bucket,
+		s3Endpoint,
+		s3Prefix,
 		reveal,
 	}: {
 		srcDir: string;
@@ -81,14 +124,26 @@ program
 		dmgBackground?: string;
 		fullReleaseNotesUrl?: string;
 		appHomepage?: string;
+		s3Bucket?: string;
+		s3Endpoint?: string;
+		s3Prefix?: string;
 		reveal?: boolean;
 	}) => {
 		try {
 			const shouldGenerateSparkle = sparkleEnabled ?? false;
-			const sparkleOutDir = shouldGenerateSparkle ? outDir : undefined;
+			const s3Config = resolveS3Config({
+				shouldGenerateSparkle,
+				s3Bucket,
+				s3Endpoint,
+				s3Prefix,
+			});
+
+			const sparkleOutDir = shouldGenerateSparkle
+				? (outDir ?? (s3Config ? getS3CacheDir(s3Config) : undefined))
+				: undefined;
 
 			if (shouldGenerateSparkle && !sparkleOutDir) {
-				throw new Error('--out-dir is required when --sparkle is provided.');
+				throw new Error('--out-dir or --s3-bucket is required when --sparkle is provided.');
 			}
 
 			if (!shouldGenerateSparkle && (fullReleaseNotesUrl ?? appHomepage)) {
@@ -120,6 +175,7 @@ program
 				keychainProfile,
 				buildSettings,
 				includeSparkle: Boolean(shouldGenerateSparkle),
+				s3Config,
 			});
 
 			const {xcArchivePath} = await archiveApp({
@@ -147,6 +203,13 @@ program
 			});
 
 			if (sparkleOutDir) {
+				if (s3Config) {
+					await pullFromS3({
+						config: s3Config,
+						localDir: sparkleOutDir,
+					});
+				}
+
 				await sparkle({
 					srcDir,
 					outDir: sparkleOutDir,
@@ -155,6 +218,13 @@ program
 					fullReleaseNotesUrl,
 					appHomepage,
 				});
+
+				if (s3Config) {
+					await publishToS3({
+						config: s3Config,
+						localDir: sparkleOutDir,
+					});
+				}
 			}
 
 			if (reveal) {

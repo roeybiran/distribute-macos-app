@@ -1,42 +1,10 @@
 import {join, dirname, resolve} from 'node:path';
 import {existsSync} from 'node:fs';
-import {createRequire} from 'node:module';
-import {type EventEmitter} from 'node:events';
 import {execa} from 'execa';
-import {dmgAppCenterX, dmgAppsFolderCenterX, dmgIconCenterY} from '../constants.js';
 import {getSigningIdentity} from '../util/get-signing-identity.js';
 import {checkNotaryCredentials} from '../util/check-notary-credentials.js';
 import {green} from '../util/colors.js';
-
-type AppDmgContentItem = {
-	path: string;
-	type: 'file' | 'link';
-	x: number;
-	y: number;
-};
-
-type AppDmgSpecification = {
-	background?: string;
-	'code-sign'?: {
-		'signing-identity': string;
-	};
-	contents: AppDmgContentItem[];
-	title: string;
-};
-
-const require = createRequire(import.meta.url);
-const appdmg = require('appdmg') as (options: {
-	basepath: string;
-	specification: AppDmgSpecification;
-	target: string;
-}) => EventEmitter;
-
-const runAppDmg = async (spec: AppDmgSpecification, target: string, basepath: string): Promise<void> =>
-	new Promise((resolve, reject) => {
-		const ee = appdmg({target, basepath, specification: spec});
-		ee.on('finish', resolve);
-		ee.on('error', reject);
-	});
+import {createDmg} from '../util/create-dmg.js';
 
 export const dmg = async ({
 	exportedAppPath,
@@ -70,7 +38,7 @@ export const dmg = async ({
 	}
 
 	const identity = (skipCodeSigning ?? false) || !developmentTeam
-		? null
+		? undefined
 		: await getSigningIdentity(developmentTeam);
 
 	const outputDir = dirname(exportedAppPath);
@@ -83,27 +51,13 @@ export const dmg = async ({
 		throw new Error(`DMG background not found at ${resolvedBackgroundPath}`);
 	}
 
-	const spec: AppDmgSpecification = {
+	await createDmg({
+		target: dmgPath,
 		title: productName,
-		contents: [
-			{
-				x: dmgAppsFolderCenterX, y: dmgIconCenterY, type: 'link', path: '/Applications',
-			},
-			{
-				x: dmgAppCenterX, y: dmgIconCenterY, type: 'file', path: exportedAppPath,
-			},
-		],
-	};
-
-	if (resolvedBackgroundPath) {
-		spec.background = resolvedBackgroundPath;
-	}
-
-	if (identity) {
-		spec['code-sign'] = {'signing-identity': identity};
-	}
-
-	await runAppDmg(spec, dmgPath, outputDir);
+		appPath: exportedAppPath,
+		background: resolvedBackgroundPath,
+		signingIdentity: identity,
+	});
 
 	if (!skipNotarization) {
 		try {

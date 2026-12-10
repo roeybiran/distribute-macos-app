@@ -43,7 +43,7 @@ export const exportApp = async ({
 	<string>export</string>
 	<key>method</key>
 	<string>${method}</string>
-	<key>team</key>
+	<key>teamID</key>
 	<string>${developmentTeam}</string>
 </dict>
 </plist>
