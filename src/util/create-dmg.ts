@@ -120,6 +120,29 @@ const prepareBackground = async (backgroundPath: string, backgroundDir: string):
 	return copiedFileName;
 };
 
+const sleep = async (ms: number): Promise<void> =>
+	new Promise(resolve => {
+		setTimeout(resolve, ms);
+	});
+
+const runHdiutilCreateWithRetry = async (args: string[], maxAttempts = 3): Promise<void> => {
+	for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+		try {
+			// eslint-disable-next-line no-await-in-loop
+			await execa('hdiutil', ['create', ...args]);
+			return;
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			if (attempt === maxAttempts || !message.includes('Resource busy')) {
+				throw error;
+			}
+
+			// eslint-disable-next-line no-await-in-loop
+			await sleep(1000 * attempt);
+		}
+	}
+};
+
 const detachVolume = async (device: string): Promise<void> => {
 	try {
 		await execa('hdiutil', ['detach', device]);
@@ -165,8 +188,7 @@ export const createDmg = async ({
 			? await prepareBackground(background, join(stageDir, '.background'))
 			: undefined;
 
-		await execa('hdiutil', [
-			'create',
+		await runHdiutilCreateWithRetry([
 			'-srcfolder',
 			stageDir,
 			'-volname',
