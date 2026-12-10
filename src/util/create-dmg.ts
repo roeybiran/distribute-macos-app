@@ -79,8 +79,6 @@ export const buildFinderAppleScript = ({
 		set icon size of viewOptions to ${iconSize}
 ${backgroundLine}\t\tset position of item "${escapedApp}" of container window to {${appPosition.x}, ${appPosition.y}}
 		set position of item "Applications" of container window to {${appsFolderPosition.x}, ${appsFolderPosition.y}}
-		close
-		open
 		update without registering applications
 		delay 1
 		close
@@ -145,9 +143,9 @@ const runHdiutilCreateWithRetry = async (args: string[], maxAttempts = 3): Promi
 
 const detachVolume = async (device: string): Promise<void> => {
 	try {
-		await execa('hdiutil', ['detach', device]);
+		await execa('hdiutil', ['detach', '-quiet', device]);
 	} catch {
-		await execa('hdiutil', ['detach', device, '-force']);
+		await execa('hdiutil', ['detach', '-quiet', device, '-force']);
 	}
 };
 
@@ -189,6 +187,7 @@ export const createDmg = async ({
 			: undefined;
 
 		await runHdiutilCreateWithRetry([
+			'-quiet',
 			'-srcfolder',
 			stageDir,
 			'-volname',
@@ -232,6 +231,7 @@ export const createDmg = async ({
 		rmSync(target, {force: true});
 		await execa('hdiutil', [
 			'convert',
+			'-quiet',
 			rwDmgPath,
 			'-format',
 			'UDZO',
