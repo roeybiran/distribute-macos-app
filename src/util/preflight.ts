@@ -20,12 +20,14 @@ export const preflightRelease = async ({
 	keychainProfile,
 	buildSettings,
 	includeSparkle,
+	sparkleAccount,
 	s3Config,
 }: {
 	srcDir: string;
 	keychainProfile: string;
 	buildSettings: BuildSettings;
 	includeSparkle: boolean;
+	sparkleAccount?: string;
 	s3Config?: S3Config;
 }): Promise<void> => {
 	blue('Running release preflight checks...');
@@ -61,7 +63,7 @@ export const preflightRelease = async ({
 			throw new Error(`Sparkle generate_appcast not found at ${appcastToolPath}. Resolve Swift package dependencies before releasing.`);
 		}
 
-		await checkSparklePrivateKey();
+		await checkSparklePrivateKey(sparkleAccount);
 	}
 
 	if (s3Config) {

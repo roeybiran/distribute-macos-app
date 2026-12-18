@@ -29,6 +29,7 @@ export const sparkle = async ({
 	buildSettings,
 	fullReleaseNotesUrl,
 	appHomepage,
+	sparkleAccount,
 }: {
 	srcDir: string;
 	outDir: string;
@@ -36,6 +37,7 @@ export const sparkle = async ({
 	dmgPath: string;
 	fullReleaseNotesUrl?: string | undefined;
 	appHomepage?: string | undefined;
+	sparkleAccount?: string | undefined;
 }) => {
 	const changelogPath = join(srcDir, 'CHANGELOG.md');
 
@@ -78,6 +80,10 @@ export const sparkle = async ({
 
 	if (appHomepage) {
 		args.push('--link', appHomepage);
+	}
+
+	if (sparkleAccount) {
+		args.push('--account', sparkleAccount);
 	}
 
 	args.push('--auto-prune-update-files', outDir);

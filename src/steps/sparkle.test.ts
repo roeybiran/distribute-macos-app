@@ -97,8 +97,37 @@ Date: 2026-04-01
 			'/tmp/releases/DUMMY 1.0.dmg',
 			'/tmp/releases/DUMMY 1.0.dmg',
 		);
-		expect(vi.mocked(execa)).toHaveBeenCalled();
+		expect(vi.mocked(execa)).toHaveBeenCalledWith(
+			'/tmp/project/.build/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast',
+			['--auto-prune-update-files', '/tmp/releases'],
+		);
 		expect(vi.mocked(rmSync)).toHaveBeenCalledWith('/tmp/releases/DUMMY 1.0.html', {force: true});
 		expect(vi.mocked(rmSync)).toHaveBeenCalledWith('/tmp/releases/DUMMY 0.9.html', {force: true});
+	});
+
+	it('passes --account to generate_appcast when sparkleAccount is provided', async () => {
+		vi.mocked(readFileSync).mockReturnValue('# Changelog\n\n## 1.0 - 2026-05-02\n\n- Added feature\n');
+		const buildSettings = Object.fromEntries([
+			['BUILD_DIR', '/tmp/project/.build/Build/Products'],
+			['CODE_SIGN_IDENTITY', ''],
+			['CODE_SIGN_STYLE', ''],
+			['CURRENT_PROJECT_VERSION', '1'],
+			['DEVELOPMENT_TEAM', ''],
+			['MARKETING_VERSION', '1.0'],
+			['PRODUCT_NAME', 'DUMMY'],
+		]) as BuildSettings;
+
+		await sparkle({
+			srcDir: '/tmp/project',
+			outDir: '/tmp/releases',
+			dmgPath: '/tmp/releases/DUMMY 1.0.dmg',
+			buildSettings,
+			sparkleAccount: 'syphon',
+		});
+
+		expect(vi.mocked(execa)).toHaveBeenCalledWith(
+			'/tmp/project/.build/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast',
+			['--account', 'syphon', '--auto-prune-update-files', '/tmp/releases'],
+		);
 	});
 });

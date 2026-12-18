@@ -1,9 +1,20 @@
 import {execa} from 'execa';
 
-export const checkSparklePrivateKey = async (): Promise<void> => {
+const defaultSparkleAccount = 'ed25519';
+
+export const checkSparklePrivateKey = async (account?: string): Promise<void> => {
+	const resolvedAccount = account ?? defaultSparkleAccount;
+
 	try {
-		await execa`security find-generic-password -l ${'Private key for signing Sparkle updates'}`;
+		await execa('security', [
+			'find-generic-password',
+			'-l',
+			'Private key for signing Sparkle updates',
+			'-a',
+			resolvedAccount,
+		]);
 	} catch {
-		throw new Error('Sparkle private key not found. Run `generate_keys -f PRIVATE_KEY_PATH` to add an existing key to your keychain.');
+		const accountFlag = account ? ` --account ${account}` : '';
+		throw new Error(`Sparkle private key not found for account "${resolvedAccount}". Run \`generate_keys${accountFlag} -f PRIVATE_KEY_PATH\` to add an existing key to your keychain.`);
 	}
 };

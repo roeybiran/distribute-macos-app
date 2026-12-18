@@ -96,6 +96,7 @@ program
 	.option('--dmg-background <path>', 'Path to a custom DMG background image')
 	.option('--full-release-notes-url <url>', 'URL for full release notes')
 	.option('--app-homepage <url>', 'App homepage URL')
+	.option('--sparkle-account <account>', 'Keychain account name for Sparkle EdDSA signing key')
 	.option('--s3-bucket <bucket>', 'S3/R2 bucket name for Sparkle releases (source of truth)')
 	.option('--s3-endpoint <url>', 'S3-compatible endpoint URL (e.g. Cloudflare R2)')
 	.option('--s3-prefix <prefix>', 'Optional key prefix inside the S3/R2 bucket')
@@ -110,6 +111,7 @@ program
 		dmgBackground,
 		fullReleaseNotesUrl,
 		appHomepage,
+		sparkleAccount,
 		s3Bucket,
 		s3Endpoint,
 		s3Prefix,
@@ -124,6 +126,7 @@ program
 		dmgBackground?: string;
 		fullReleaseNotesUrl?: string;
 		appHomepage?: string;
+		sparkleAccount?: string;
 		s3Bucket?: string;
 		s3Endpoint?: string;
 		s3Prefix?: string;
@@ -146,8 +149,8 @@ program
 				throw new Error('--out-dir or --s3-bucket is required when --sparkle is provided.');
 			}
 
-			if (!shouldGenerateSparkle && (fullReleaseNotesUrl ?? appHomepage)) {
-				throw new Error('--full-release-notes-url and --app-homepage can only be used with --sparkle.');
+			if (!shouldGenerateSparkle && (fullReleaseNotesUrl ?? appHomepage ?? sparkleAccount)) {
+				throw new Error('--full-release-notes-url, --app-homepage, and --sparkle-account can only be used with --sparkle.');
 			}
 
 			green('Gathering build settings...');
@@ -175,6 +178,7 @@ program
 				keychainProfile,
 				buildSettings,
 				includeSparkle: Boolean(shouldGenerateSparkle),
+				sparkleAccount,
 				s3Config,
 			});
 
@@ -217,6 +221,7 @@ program
 					dmgPath,
 					fullReleaseNotesUrl,
 					appHomepage,
+					sparkleAccount,
 				});
 
 				if (s3Config) {
