@@ -109,4 +109,47 @@ describe('dmg step (isolated)', () => {
 		const stat = fs.statSync(resultDmgPath);
 		expect(stat.size).toBeGreaterThan(0);
 	});
+
+	it('embeds custom background and Finder layout in .DS_Store', () => {
+		const attachOutput = execFileSync(
+			'hdiutil',
+			['attach', '-readonly', '-nobrowse', '-noverify', resultDmgPath],
+			{encoding: 'utf8'},
+		);
+		const mountLine = attachOutput.split('\n').find(line => line.includes('/Volumes/'));
+		const mountPoint = mountLine?.split('\t').at(-1)?.trim();
+		expect(mountPoint).toBeTruthy();
+
+		try {
+			expect(fs.existsSync(path.join(mountPoint!, '.background', 'background.png'))).toBe(true);
+			const dsStore = fs.readFileSync(path.join(mountPoint!, '.DS_Store'));
+			expect(dsStore.subarray(4, 8).toString('ascii')).toBe('Bud1');
+
+			const plists: Record<string, string> = {};
+			let searchFrom = 0;
+			while (searchFrom < dsStore.length) {
+				const index = dsStore.indexOf(Buffer.from('bplist00', 'ascii'), searchFrom);
+				if (index === -1) {
+					break;
+				}
+
+				const tag = dsStore.subarray(index - 12, index - 8).toString('ascii');
+				const length = dsStore.readUInt32BE(index - 4);
+				plists[tag] = execFileSync('plutil', ['-convert', 'xml1', '-o', '-', '-'], {
+					input: dsStore.subarray(index, index + length),
+					encoding: 'utf8',
+				});
+				searchFrom = index + length;
+			}
+
+			expect(plists.bwsp).toContain('<key>WindowBounds</key>\n\t<string>{{100, 100}, {640, 480}}</string>');
+			expect(plists.icvp).toContain('<key>backgroundType</key>\n\t<integer>2</integer>');
+			expect(plists.icvp).toContain('<key>iconSize</key>\n\t<real>128</real>');
+			expect(plists.icvp).toContain('<key>backgroundImageAlias</key>\n\t<data>');
+		} finally {
+			if (mountPoint) {
+				execFileSync('hdiutil', ['detach', '-quiet', mountPoint]);
+			}
+		}
+	});
 });

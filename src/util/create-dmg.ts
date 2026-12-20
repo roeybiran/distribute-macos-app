@@ -5,6 +5,7 @@ import {
 	rmSync,
 	symlinkSync,
 	copyFileSync,
+	writeFileSync,
 } from 'node:fs';
 import {tmpdir} from 'node:os';
 import {
@@ -17,11 +18,9 @@ import {
 	dmgIconCenterY,
 	dmgWindowHeight,
 } from '../constants.js';
+import {buildDmgDsStore, type Point} from './ds-store.js';
 
-export type Point = {
-	x: number;
-	y: number;
-};
+export type {Point} from './ds-store.js';
 
 export type CreateDmgOptions = {
 	target: string;
@@ -38,53 +37,6 @@ export type CreateDmgOptions = {
 
 const defaultWindowWidth = 640;
 const defaultIconSize = 128;
-
-const escapeAppleScriptString = (value: string): string =>
-	value.replaceAll('\\', '\\\\').replaceAll('"', String.raw`\"`);
-
-export const buildFinderAppleScript = ({
-	volumeName,
-	appName,
-	windowWidth,
-	windowHeight,
-	iconSize,
-	appPosition,
-	appsFolderPosition,
-	backgroundFileName,
-}: {
-	volumeName: string;
-	appName: string;
-	windowWidth: number;
-	windowHeight: number;
-	iconSize: number;
-	appPosition: Point;
-	appsFolderPosition: Point;
-	backgroundFileName?: string;
-}): string => {
-	const escapedVolume = escapeAppleScriptString(volumeName);
-	const escapedApp = escapeAppleScriptString(appName);
-	const backgroundLine = backgroundFileName
-		? `\t\tset background picture of viewOptions to file ".background:${escapeAppleScriptString(backgroundFileName)}"\n`
-		: '';
-
-	return `tell application "Finder"
-	tell disk "${escapedVolume}"
-		open
-		set current view of container window to icon view
-		set toolbar visible of container window to false
-		set statusbar visible of container window to false
-		set the bounds of container window to {100, 100, ${100 + windowWidth}, ${100 + windowHeight}}
-		set viewOptions to the icon view options of container window
-		set arrangement of viewOptions to not arranged
-		set icon size of viewOptions to ${iconSize}
-${backgroundLine}\t\tset position of item "${escapedApp}" of container window to {${appPosition.x}, ${appPosition.y}}
-		set position of item "Applications" of container window to {${appsFolderPosition.x}, ${appsFolderPosition.y}}
-		update without registering applications
-		delay 1
-		close
-	end tell
-end tell`;
-};
 
 export const parseAttachedDevice = (attachOutput: string): {device: string; mountPoint: string} => {
 	for (const line of attachOutput.split('\n')) {
@@ -206,15 +158,15 @@ export const createDmg = async ({
 			'attach',
 			'-readwrite',
 			'-noverify',
-			'-noautoopen',
+			'-nobrowse',
 			rwDmgPath,
 		]);
 		const {device, mountPoint} = parseAttachedDevice(attachOutput);
 		attachedDevice = device;
 
-		const volumeName = basename(mountPoint);
-		const script = buildFinderAppleScript({
-			volumeName,
+		const dsStore = buildDmgDsStore({
+			mountPoint,
+			volumeName: title,
 			appName,
 			windowWidth,
 			windowHeight,
@@ -223,7 +175,7 @@ export const createDmg = async ({
 			appsFolderPosition,
 			backgroundFileName,
 		});
-		await execa('osascript', ['-e', script]);
+		writeFileSync(join(mountPoint, '.DS_Store'), dsStore);
 
 		await detachVolume(device);
 		attachedDevice = undefined;
